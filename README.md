@@ -1,66 +1,76 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Leave Management System
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+A Laravel web app where employees request leave and an administrator approves or rejects requests, with each employee's leave balance updated automatically.
 
-## About Laravel
+> **Context:** Laravel 10 project built in 2024. The interface is in French.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Authentication** with Laravel Jetstream / Fortify: login, registration, password reset, optional two-factor authentication (TOTP), browser session management.
+- **Two roles** (`usertype`): employee (`0`) and administrator (`1`); `/dashboard` sends each role to its own home page.
+- **Employee**: submit a leave request (start/end date, reason, replacement), follow its status, see the remaining balance as a progress chart (Chart.js). Every employee starts with 18 days.
+- **Administrator**:
+  - lists all requests (newest first), searches them by employee name, accepts or rejects;
+  - on acceptance, the number of days is deducted from the employee's balance and the approval date is recorded;
+  - manages users (CRUD + search);
+  - bulk-imports employees from Excel/CSV (`name`, `email`, `phone`, `password` columns, passwords hashed with bcrypt).
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Architecture
 
-## Learning Laravel
+```mermaid
+flowchart LR
+    U[Browser] --> R[routes/web.php]
+    R --> HC[HomeController<br/>role redirect, Excel import]
+    R --> DC[DemandeController<br/>leave requests]
+    R --> UC[UserController<br/>user CRUD]
+    HC & DC & UC --> M[(MySQL<br/>users, demandes)]
+    HC --> X[Maatwebsite Excel]
+    U --> J[Jetstream / Fortify<br/>auth, 2FA]
+```
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+```mermaid
+stateDiagram-v2
+    [*] --> EnCours: employee submits
+    EnCours --> Acceptee: admin accepts (balance -= days)
+    EnCours --> Refusee: admin rejects
+```
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Data model: `users` (name, email, phone, team, `solde` balance, `usertype`) 1..n `demandes` (start, end, status, reason, request date, approval date, replacement).
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains over 2000 video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Tech stack
 
-## Laravel Sponsors
+PHP 8.1+, Laravel 10, Jetstream 4 (Livewire 3), Fortify, Sanctum, MySQL, Maatwebsite Excel, Blade, Tailwind CSS, Bootstrap, Chart.js, Vite.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the Laravel [Patreon page](https://patreon.com/taylorotwell).
+## Run locally
 
-### Premium Partners
+```bash
+composer install
+npm install && npm run build
+cp .env.example .env          # set DB_DATABASE, DB_USERNAME, DB_PASSWORD
+php artisan key:generate
+php artisan migrate
+php artisan serve             # http://127.0.0.1:8000
+```
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Cubet Techno Labs](https://cubettech.com)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[Many](https://www.many.co.uk)**
-- **[Webdock, Fast VPS Hosting](https://www.webdock.io/en)**
-- **[DevSquad](https://devsquad.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[OP.GG](https://op.gg)**
-- **[WebReinvent](https://webreinvent.com/?utm_source=laravel&utm_medium=github&utm_campaign=patreon-sponsors)**
-- **[Lendio](https://lendio.com)**
+Register an account, then promote it to administrator:
 
-## Contributing
+```bash
+php artisan tinker --execute "App\Models\User::where('email','you@example.com')->update(['usertype' => '1']);"
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Screenshots
 
-## Code of Conduct
+| Employee dashboard | Admin request list |
+| --- | --- |
+| _screenshot placeholder_ | _screenshot placeholder_ |
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Security notes
 
-## Security Vulnerabilities
+What the framework provides: CSRF tokens on forms, bcrypt password hashing, Eloquent parameter binding (no SQL injection), optional 2FA.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+Known weaknesses of this version (a review I did afterwards), to fix before any real deployment:
 
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- **Missing access control**: the `/demande`, `/utilisateur` and `/import` routes have no `auth` middleware or role check, so a guest could list users, accept requests or import accounts. Fix: wrap them in `auth` + an `admin` gate/policy.
+- **State changes over GET** (`/accepted`, `/refused`, `/destroy`): these bypass CSRF protection and can be triggered by a link or an image tag. They should be POST/PUT/DELETE requests.
+- **Mass assignment**: `Demande::create($request->all())` lets a user set fields such as `statut` themselves; use `$request->validated()` or `only()`.
+- **IDOR**: requests are loaded by ID without checking that they belong to the current user.
